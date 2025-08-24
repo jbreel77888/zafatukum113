@@ -1,0 +1,381 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>إضافة إصدار - زفاتكم</title>
+    <style>
+        body{font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#f7fafc; color:#111;}
+        .container{max-width:980px;margin:30px auto;padding:20px;background:#fff;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,0.08)}
+        h1{font-size:22px;margin-bottom:8px}
+        p.hint{color:#6b7280;font-size:13px}
+        label{display:block;margin-top:14px;font-weight:600}
+        input[type=text], select, input[type=date], textarea{width:100%;padding:10px;margin-top:6px;border:1px solid #e5e7eb;border-radius:8px}
+        .small{font-size:13px;color:#6b7280}
+        .row{display:flex;gap:12px}
+        .col{flex:1}
+        .btn{display:inline-block;padding:10px 16px;border-radius:8px;border:none;cursor:pointer}
+        .btn-primary{background:#667eea;color:#fff}
+        .btn-ghost{background:#f1f5f9;border:1px solid #e2e8f0}
+        .muted{color:#9ca3af}
+        .field-inline{display:flex;gap:8px;align-items:center}
+        .chip{display:inline-block;padding:6px 10px;border-radius:20px;background:#eef2ff;margin:6px 6px 0;color:#3730a3}
+        .error{color:#b91c1c;margin-top:6px}
+        .hidden{display:none}
+        .step{display:none}
+        .step.active{display:block}
+        .top-actions{display:flex;justify-content:space-between;align-items:center}
+        .artists-list{margin-top:8px}
+        .artist-item{display:flex;justify-content:space-between;align-items:center;padding:8px;border:1px solid #eef2ff;border-radius:8px;margin-top:6px}
+        .multi-select{height:120px}
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="top-actions">
+        <div>
+            <h1>إضافة إصدار جديد (أحادي أو ألبوم)</h1>
+            <p class="hint">اذهب خطوة بخطوة لملء بيانات الإصدار، سيجري التحقق من صحة الحقول قبل الإرسال.</p>
+        </div>
+        <div>
+            <a href="{% url 'dashboard_home' %}" class="btn btn-ghost">العودة</a>
+        </div>
+    </div>
+
+    <form id="releaseForm" method="post" enctype="multipart/form-data" action="{% url 'add_release' %}">
+        {% csrf_token %}
+
+        <!-- Step 1: Basic info -->
+        <div class="step active" data-step="1">
+            <label>نوع الإصدار</label>
+            <div class="field-inline">
+                <select name="release_type" id="release_type">
+                    <option value="single" selected>أحادي (Single)</option>
+                    <option value="album">ألبوم</option>
+                </select>
+                <span class="small muted">سيتم برمجة واجهة الألبوم لاحقاً</span>
+            </div>
+
+            <label>اسم الإصدار <span class="small muted">(اتبع إرشادات التنسيق لتجنب مشاكل التوزيع)</span></label>
+            <input type="text" id="title" name="title" placeholder="أدخل اسم الإصدار" required>
+            <div class="small muted">تابع تنسيقنا: تجنّب الرموز الخاصة، ضع الاسم بشكل واضح.</div>
+
+            <label>بيانات النسخة</label>
+            <div class="field-inline">
+                <button type="button" id="addVersionBtn" class="btn btn-ghost">إضافة بيانات النسخة</button>
+                <input type="hidden" name="version_info" id="version_info">
+            </div>
+            <div id="versionContainer" class="hidden" style="margin-top:8px">
+                <input type="text" id="version_input" placeholder="مثال: ريمكس، نسخة حية، نسخة أصلية">
+                <button type="button" id="saveVersion" class="btn btn-primary" style="margin-top:8px">حفظ</button>
+            </div>
+
+            <label>الفنان الأساسي</label>
+            <div class="small muted">اختر من الفنانين المسجلين أو أضف اسم فنان جديد.</div>
+            <div style="margin-top:8px">
+                <select id="primaryArtistsSelect" class="multi-select" multiple name="primary_artists[]">
+                    {% for a in available_artists %}
+                        <option value="{{ a.value }}">{{ a.label }}</option>
+                    {% endfor %}
+                </select>
+                <div style="margin-top:8px;display:flex;gap:8px">
+                    <input type="text" id="newPrimaryArtist" placeholder="أدخل اسم فنان جديد">
+                    <button type="button" id="addPrimaryArtist" class="btn btn-primary">إضافة فنان جديد</button>
+                </div>
+            </div>
+
+            <label>لغة الإصدار</label>
+            <select name="language" id="language">
+                {% for code,label in release.LANGUAGES %}
+                {% endfor %}
+                <!-- build language options in JS fallback -->
+            </select>
+
+            <label>نوع الإصدار الأساسي</label>
+            <select name="primary_genre" id="primary_genre">
+                <!-- options injected by JS -->
+            </select>
+
+            <label>النوع الفرعي</label>
+            <select name="secondary_genre" id="secondary_genre">
+                <option value="">-- اختيار --</option>
+            </select>
+
+            <label>تاريخ الإصدار</label>
+            <input type="date" name="release_date" id="release_date">
+
+            <label>هل تم إصدار العمل هذا مسبقاً؟</label>
+            <div class="field-inline">
+                <label><input type="radio" name="previously_released" value="yes"> نعم</label>
+                <label><input type="radio" name="previously_released" value="no" checked> لا</label>
+            </div>
+            <div id="originalDateContainer" class="hidden">
+                <label>تاريخ الإصدار الأصلي</label>
+                <input type="date" name="original_release_date">
+            </div>
+
+            <label>اسم الليبل</label>
+            <input type="text" name="label_name">
+
+            <label>اسم صاحب الحقوق</label>
+            <input type="text" name="copyright_owner">
+
+            <label>هل تريد بيع هذا الإصدار في كل أنحاء العالم أم دول محددة؟</label>
+            <div class="field-inline">
+                <select id="distribution_type" name="distribution_type">
+                    <option value="worldwide">في كل أنحاء العالم</option>
+                    <option value="specific">اختيار دول محددة</option>
+                </select>
+            </div>
+            <div id="countriesContainer" class="hidden" style="margin-top:8px">
+                <label>اختر دول التوزيع</label>
+                <select name="countries[]" id="countries" multiple class="multi-select">
+                    {% for code,label in users.Profile.COUNTRIES %}
+                        <option value="{{ code }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div style="margin-top:18px;display:flex;justify-content:flex-end;gap:8px">
+                <button type="button" id="toStep2" class="btn btn-primary">التالي</button>
+            </div>
+        </div>
+
+        <!-- Step 2: Platforms selection -->
+        <div class="step" data-step="2">
+            <h3>تحديد متاجر التوزيع</h3>
+            <p class="small muted">اختر المتاجر التي تريد توزيع الإصدار لها.</p>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px">
+                <!-- platforms will be rendered by JS -->
+                <div id="platformsContainer"></div>
+            </div>
+
+            <div style="margin-top:18px;display:flex;justify-content:space-between">
+                <button type="button" class="btn btn-ghost" id="backTo1">رجوع</button>
+                <button type="button" class="btn btn-primary" id="toStep3">التالي</button>
+            </div>
+        </div>
+
+        <!-- Step 3: secondary artists, credits -->
+        <div class="step" data-step="3">
+            <h3>مساهمون وبيانات حقوق</h3>
+            <p class="small muted">أضف أسماء الفنانين الثانويين ودورهم (مثال: مغني كورال، عازف جيتار).</p>
+            <div id="secondaryArtistsArea">
+                <div style="display:flex;gap:8px;margin-top:8px">
+                    <input type="text" id="sec_name" placeholder="اسم الفنان الثانوي" style="flex:2">
+                    <input type="text" id="sec_role" placeholder="الدور" style="flex:1">
+                    <button type="button" id="addSecondary" class="btn btn-primary">إضافة</button>
+                </div>
+                <div id="secondaryList" class="artists-list"></div>
+            </div>
+
+            <label>الملحن</label>
+            <input type="text" name="composer">
+            <label>الشاعر</label>
+            <input type="text" name="lyricist">
+            <label>المنتج</label>
+            <input type="text" name="producer">
+
+            <label>هل تملك كافة الحقوق لهذا العمل؟</label>
+            <div class="field-inline">
+                <label><input type="radio" name="owns_all_rights" value="yes"> نعم</label>
+                <label><input type="radio" name="owns_all_rights" value="no" checked> لا</label>
+            </div>
+
+            <label>هل هذه نسخة مقتبسة/مشتقة/ريمكس من عمل آخر؟</label>
+            <div class="field-inline">
+                <label><input type="radio" name="is_cover_remix" value="yes"> نعم</label>
+                <label><input type="radio" name="is_cover_remix" value="no" checked> لا</label>
+            </div>
+
+            <label>هل يحتوي العمل على كلمات؟</label>
+            <div class="field-inline">
+                <label><input type="radio" name="has_lyrics" value="yes"> نعم</label>
+                <label><input type="radio" name="has_lyrics" value="no" checked> لا</label>
+            </div>
+            <div id="lyricsContainer" class="hidden">
+                <label>كلمات الأغنية</label>
+                <textarea name="lyrics" rows="8"></textarea>
+            </div>
+
+            <label>حقوق اختيارية</label>
+            <div style="display:flex;gap:8px">
+                <input type="text" name="upc_code" placeholder="رمز UPC">
+                <input type="text" name="isrc_code" placeholder="رمز ISRC">
+            </div>
+
+            <div style="margin-top:18px;display:flex;justify-content:space-between">
+                <button type="button" class="btn btn-ghost" id="backTo2">رجوع</button>
+                <button type="button" class="btn btn-primary" id="toStep4">التالي</button>
+            </div>
+        </div>
+
+        <!-- Step 4: Uploads and final -->
+        <div class="step" data-step="4">
+            <h3>الملفات والصور</h3>
+            <label>أضف التراك الصوتي (WAV فقط)</label>
+            <input type="file" name="audio_file" accept="audio/wav">
+            <small class="small muted">الملف يجب أن يكون بصيغة WAV ومدة بين 10 ثانية و1200 ثانية.</small>
+
+            <label style="margin-top:12px">أضف صورة الغلاف (يفضل 3000x3000، جودة عالية)</label>
+            <input type="file" name="artwork" accept="image/*">
+            <div class="small muted">المقاس الأمثل 3000x3000، الخط على الصورة يجب أن يطابق اسم الإصدار واسم الفنان.</div>
+
+            <div style="margin-top:18px;display:flex;justify-content:space-between">
+                <button type="button" class="btn btn-ghost" id="backTo3">رجوع</button>
+                <button type="submit" class="btn btn-primary">إرسال للمراجعة</button>
+            </div>
+        </div>
+
+    </form>
+
+    <div id="errors" class="error"></div>
+</div>
+
+<script>
+// Requirements checklist (kept minimal as comments):
+// - Multi-step form: basic -> platforms -> credits -> files
+// - Dynamic version info appended to title (saved in hidden input)
+// - Primary artists: select existing or add new names
+// - Countries multi-select when specific distribution chosen
+// - Platforms, genres, languages injected from server-side models where possible
+// - Secondary artists saved locally and will be submitted as arrays
+
+(function(){
+    const steps = Array.from(document.querySelectorAll('.step'));
+    function showStep(n){
+        steps.forEach(s=>s.classList.remove('active'));
+        const step = steps.find(s=>s.dataset.step==n);
+        if(step) step.classList.add('active');
+        window.scrollTo({top:0,behavior:'smooth'});
+    }
+
+    document.getElementById('toStep2').addEventListener('click', ()=>{
+        // simple validations
+        const title = document.getElementById('title').value.trim();
+        const primary = Array.from(document.getElementById('primaryArtistsSelect').selectedOptions).map(o=>o.value);
+        if(!title){return showError('يرجى إدخال اسم الإصدار')}
+        if(primary.length===0){return showError('يرجى اختيار فنان أساسي واحد على الأقل')}
+        clearError(); showStep(2);
+    });
+    document.getElementById('backTo1').addEventListener('click', ()=>showStep(1));
+    document.getElementById('toStep3').addEventListener('click', ()=>{ clearError(); showStep(3)});
+    document.getElementById('backTo2').addEventListener('click', ()=>showStep(2));
+    document.getElementById('toStep4').addEventListener('click', ()=>{ clearError(); showStep(4)});
+    document.getElementById('backTo3').addEventListener('click', ()=>showStep(3));
+
+    function showError(msg){document.getElementById('errors').textContent=msg}
+    function clearError(){document.getElementById('errors').textContent=''}
+
+    // Version info
+    document.getElementById('addVersionBtn').addEventListener('click', ()=>{
+        document.getElementById('versionContainer').classList.toggle('hidden');
+    });
+    document.getElementById('saveVersion').addEventListener('click', ()=>{
+        const v = document.getElementById('version_input').value.trim();
+        document.getElementById('version_info').value = v;
+        document.getElementById('versionContainer').classList.add('hidden');
+        if(v){document.getElementById('title').value = document.getElementById('title').value.trim() + ' ('+v+')'}
+    });
+
+    // Primary artists add
+    document.getElementById('addPrimaryArtist').addEventListener('click', ()=>{
+        const name = document.getElementById('newPrimaryArtist').value.trim();
+        if(!name) return;
+        const sel = document.getElementById('primaryArtistsSelect');
+        const opt = document.createElement('option'); opt.value=name; opt.selected=true; opt.textContent = name; sel.appendChild(opt);
+        document.getElementById('newPrimaryArtist').value='';
+    });
+
+    // Distribution type
+    document.getElementById('distribution_type').addEventListener('change', (e)=>{
+        if(e.target.value==='specific') document.getElementById('countriesContainer').classList.remove('hidden');
+        else document.getElementById('countriesContainer').classList.add('hidden');
+    });
+
+    // previously released
+    document.querySelectorAll('input[name="previously_released"]').forEach(r=>r.addEventListener('change', (e)=>{
+        if(e.target.value==='yes') document.getElementById('originalDateContainer').classList.remove('hidden');
+        else document.getElementById('originalDateContainer').classList.add('hidden');
+    }));
+
+    // has lyrics
+    document.querySelectorAll('input[name="has_lyrics"]').forEach(r=>r.addEventListener('change', (e)=>{
+        if(e.target.value==='yes') document.getElementById('lyricsContainer').classList.remove('hidden');
+        else document.getElementById('lyricsContainer').classList.add('hidden');
+    }));
+
+    // secondary artists list
+    const secondary = [];
+    document.getElementById('addSecondary').addEventListener('click', ()=>{
+        const name = document.getElementById('sec_name').value.trim();
+        const role = document.getElementById('sec_role').value.trim();
+        if(!name || !role) return showError('يرجى إدخال اسم ودور الفنان الثانوي');
+        secondary.push({name,role});
+        renderSecondary();
+        document.getElementById('sec_name').value=''; document.getElementById('sec_role').value=''; clearError();
+    });
+    function renderSecondary(){
+        const list = document.getElementById('secondaryList'); list.innerHTML='';
+        secondary.forEach((s,idx)=>{
+            const div = document.createElement('div'); div.className='artist-item';
+            div.innerHTML = `<div>${s.name} — <span class="muted">${s.role}</span></div><div><button type=button data-idx=${idx} class="btn btn-ghost removeSec">حذف</button></div>`;
+            list.appendChild(div);
+        });
+        // keep hidden inputs
+        document.querySelectorAll('input[name^="secondary_artist_"]').forEach(n=>n.remove());
+        secondary.forEach(s=>{
+            const ni = document.createElement('input'); ni.type='hidden'; ni.name='secondary_artist_name[]'; ni.value=s.name; document.getElementById('releaseForm').appendChild(ni);
+            const ri = document.createElement('input'); ri.type='hidden'; ri.name='secondary_artist_role[]'; ri.value=s.role; document.getElementById('releaseForm').appendChild(ri);
+        });
+        document.querySelectorAll('.removeSec').forEach(btn=>btn.addEventListener('click', (e)=>{
+            const i = parseInt(e.target.dataset.idx); secondary.splice(i,1); renderSecondary();
+        }));
+    }
+
+    // platforms injection
+    const platforms = [
+        'spotify','apple_music','youtube_music','anghami','amazon_music','deezer','tidal','soundcloud','bandcamp','pandora'
+    ];
+    const platformsContainer = document.getElementById('platformsContainer');
+    platforms.forEach(p=>{
+        const id = 'p_'+p;
+        const div = document.createElement('label'); div.style.display='inline-block'; div.style.minWidth='140px'; div.style.padding='8px';
+        div.innerHTML = `<input type=checkbox name=platform_${p} id=${id} value=1> <span style="margin-right:8px">${p.replace('_',' ')}</span>`;
+        platformsContainer.appendChild(div);
+    });
+
+    // genres and languages seeding (fallback lists extracted from server models statically)
+    const primaryGenres = [
+        ['alternative','البديل'],['blues','البلوز'],['children','أطفال'],['classical','كلاسيكي'],['pop','بوب'],['hip_hop','هيب هوب'],['rock','روك'],['arabic','عربي']
+    ];
+    const secondaryGenres = [['acoustic','أكوستيك'],['ambient','أمبينت'],['live','حيا'],['remix','ريمكس']];
+    const languages = [
+        ['ar','العربية'],['en','الإنجليزية'],['fr','الفرنسية'],['es','الإسبانية'],['de','الألمانية']
+    ];
+    const pg = document.getElementById('primary_genre'); primaryGenres.forEach(g=>{ const o=document.createElement('option'); o.value=g[0]; o.textContent=g[1]; pg.appendChild(o)});
+    const sg = document.getElementById('secondary_genre'); secondaryGenres.forEach(g=>{ const o=document.createElement('option'); o.value=g[0]; o.textContent=g[1]; sg.appendChild(o)});
+    const lg = document.getElementById('language'); languages.forEach(l=>{ const o=document.createElement('option'); o.value=l[0]; o.textContent=l[1]; lg.appendChild(o)});
+
+    // on submit: combine selected platforms into hidden fields
+    document.getElementById('releaseForm').addEventListener('submit', function(ev){
+        // create hidden inputs for platforms
+        platforms.forEach(p=>{
+            const checked = document.getElementById('p_'+p) && document.getElementById('p_'+p).checked;
+            if(checked){
+                const i = document.createElement('input'); i.type='hidden'; i.name='platform_'+p; i.value='1'; this.appendChild(i);
+            }
+        });
+        // basic client-side validations
+        const audio = this.querySelector('input[name="audio_file"]');
+        if(!audio.value){ ev.preventDefault(); showError('الرجاء إرفاق ملف صوتي بصيغة WAV'); return false; }
+        const art = this.querySelector('input[name="artwork"]');
+        if(!art.value){ ev.preventDefault(); showError('الرجاء إرفاق صورة الغلاف'); return false; }
+        clearError();
+    });
+
+})();
+</script>
+</body>
+</html>
